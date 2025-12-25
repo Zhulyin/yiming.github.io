@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>智能学习规划与复习助手</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+<style>
+:root{
+  --primary:#3e4eb8;
+  --primary-light:#4f6af0;
+  --danger:#f43f5e;
+  --warning:#f59e0b;
+  --success:#10b981;
+  --bg:#f6f8fc;
+  --card:#ffffff;
+  --text:#111827;
+  --text-light:#6b7280;
+  --radius:16px;
+  --shadow:0 4px 12px rgba(0,0,0,.06);
+  --transition:.25s cubic-bezier(.4,0,.2,1);
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Inter',sans-serif;}
+body{background:var(--bg);color:var(--text);line-height:1.5;-webkit-font-smoothing:antialiased;}
+header{background:linear-gradient(90deg,var(--primary-light),var(--primary));color:#fff;padding:18px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;}
+header h1{font-size:22px;font-weight:700;letter-spacing:.4px;}
+nav{display:flex;gap:12px;flex-wrap:wrap;}
+nav a{color:rgba(255,255,255,.78);font-weight:600;font-size:14px;padding:6px 12px;border-radius:20px;transition:var(--transition);}
+nav a.active{background:rgba(255,255,255,.2);color:#fff;}
+main{padding:24px 16px;max-width:1080px;margin:auto;display:grid;gap:24px;}
+section{display:none;}section.active{display:block;}
+h2{font-size:18px;font-weight:700;margin-bottom:12px;}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px;}
+label{font-weight:600;font-size:14px;margin-bottom:6px;display:block;color:var(--text-light);}
+input,select,textarea{width:100%;padding:10px 14px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;transition:border-color var(--transition);}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary);}
+button{cursor:pointer;border:none;font-weight:600;font-size:14px;border-radius:8px;padding:10px 18px;background:var(--primary);color:#fff;transition:var(--transition);}
+button:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(63,78,184,.3);}
+button:active{transform:translateY(0);}
+ul{list-style:none;}
+li{padding:14px 0;border-bottom:1px solid #f3f4f6;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;}
+li:last-child{border:none;}
+.task-title{font-weight:600;font-size:15px;}
+.priority-tag{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:4px 10px;border-radius:9999px;color:#fff;}
+.high{background:var(--danger);}.medium{background:var(--warning);}.low{background:var(--success);}
+.review-options label{margin-right:12px;cursor:pointer;font-weight:400;}
+.review-options input{margin-right:4px;accent-color:var(--primary);}
+/* 日历 */
+#calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;font-size:13px;text-align:center;}
+.calendar-cell{padding:6px 0;border-radius:6px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.05);}
+.calendar-cell.completed{background:var(--success);color:#fff;}
+.calendar-cell.missed{background:var(--danger);color:#fff;}
+.calendar-cell.no-data{background:#e5e7eb;color:var(--text-light);}
+/* 便签皮肤 */
+#note-toggle{position:fixed;right:20px;bottom:20px;width:56px;height:56px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.15);z-index:1100;transition:var(--transition);}
+#note-toggle:hover{transform:scale(1.1);}
+#floating-note{position:fixed;right:20px;bottom:88px;width:300px;max-height:60vh;background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;display:none;flex-direction:column;z-index:1000;}
+#floating-note.show{display:flex;}
+#floating-note header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+#floating-note ul{overflow-y:auto;flex:1;}
+#floating-note li{display:flex;align-items:center;gap:10px;}
+#floating-note input[type=checkbox]{accent-color:var(--primary);transform:scale(1.2);}
+/* 皮肤颜色 */
+#floating-note.skin-blue{background:#e0f2fe;border:2px solid #0284c7;}
+#floating-note.skin-pink{background:#fce7f3;border:2px solid #db2777;}
+#floating-note.skin-green{background:#dcfce7;border:2px solid #16a34a;}
+#floating-note.skin-yellow{background:#fef3c7;border:2px solid #f59e0b;}
+#floating-note.skin-purple{background:#ede9fe;border:2px solid #7c3aed;}
+#floating-note.skin-gray{background:#f3f4f6;border:2px solid #6b7280;}
+#floating-note.skin-orange{background:#ffedd5;border:2px solid #ea580c;}
+#floating-note.skin-teal{background:#ccfbf1;border:2px solid #0d9488;}
+/* 错题集 */
+#wrong-list-btn{background:var(--danger);margin-left:8px;}
+/* 响应式 */
+@media(min-width:768px){main{grid-template-columns:1fr 1fr;}section.active{grid-column:1/-1;}header h1{font-size:24px;}}
+</style>
+</head>
+<body>
+<header>
+  <h1>智能学习规划与复习助手</h1>
+  <nav>
+    <a data-section="today" class="active">今日任务</a>
+    <a data-section="projects">项目与作业</a>
+    <a data-section="exams">考试与倒计时</a>
+    <a data-section="review">复习助手</a>
+    <a data-section="settings">设置</a>
+  </nav>
+</header>
+
+<main>
+  <!-- ======== 今日任务 首页 ======== -->
+  <section id="section-today" class="active">
+    <div class="card">
+      <h2>今日概览</h2>
+      <div id="today-info"></div>
+      <ul id="today-task-list"></ul>
+    </div>
+    <div class="card">
+      <h2>历史完成情况</h2>
+      <div id="calendar-box"></div>
+    </div>
+    <div class="card">
+      <h2>考试倒计时</h2>
+      <ul id="exam-countdown-list"></ul>
+    </div>
+  </section>
+
+  <!-- ======== 项目与作业 ======== -->
+  <section id="section-projects">
+    <div class="card">
+      <h2>新增项目/作业</h2>
+      <label for="project-title">标题</label>
+      <input id="project-title" placeholder="如：数学作业50题">
+      <label for="project-amount">任务量（数字单位）</label>
+      <input id="project-amount" type="number" min="1">
+      <label for="project-weight">任务权重（1-3）</label>
+      <select id="project-weight">
+        <option value="1" selected>1（一般）</option>
+        <option value="2">2（较难）</option>
+        <option value="3">3（难）</option>
+      </select>
+      <label for="project-deadline">截止日期</label>
+      <input id="project-deadline" type="date">
+      <label for="project-priority">优先级</label>
+      <select id="project-priority">
+        <option value="high">高</option>
+        <option value="medium" selected>中</option>
+        <option value="low">低</option>
+      </select>
+      <button id="btn-add-project">添加项目</button>
+    </div>
+    <div class="card">
+      <h2>项目列表</h2>
+      <ul id="project-list"></ul>
+    </div>
+  </section>
+
+  <!-- ======== 考试与倒计时 ======== -->
+  <section id="section-exams">
+    <div class="card">
+      <h2>添加考试 / 节点</h2>
+      <label for="exam-title">名称</label>
+      <input id="exam-title" placeholder="如：中考">
+      <label for="exam-date">考试日期</label>
+      <input id="exam-date" type="date">
+      <button id="btn-add-exam">添加</button>
+    </div>
+    <div class="card">
+      <h2>考试/重要节点列表</h2>
+      <ul id="exam-list"></ul>
+    </div>
+  </section>
+
+  <!-- ======== 复习助手 ======== -->
+  <section id="section-review">
+    <div class="card">
+      <h2>导入题库（支持 .txt 文件）</h2>
+      <p>每行格式：<code>题目|答案|类型|选项1,选项2,选项3</code> （选择才需要选项，用英文逗号分隔）</p>
+      <input type="file" id="txt-file" accept=".txt">
+      <div style="margin-top:12px;">
+        <button class="filter-btn" data-type="选择">选择题</button>
+        <button class="filter-btn" data-type="填空">填空题</button>
+        <button class="filter-btn" data-type="判断">判断题</button>
+        <button class="filter-btn" data-type="全部">全部</button>
+        <button id="wrong-list-btn">错题集</button>
+      </div>
+      <button id="btn-export-review">导出当前题库</button>
+    </div>
+    <div class="card">
+      <h2>复习题目</h2>
+      <div id="review-area">
+        <div id="review-question"></div>
+        <div id="review-options"></div>
+        <input id="review-answer-fill" style="display:none;" placeholder="请输入答案">
+        <button id="review-submit">提交</button>
+        <button id="review-next" style="display:none;">下一题</button>
+        <div id="review-result" style="margin-top:10px;min-height:24px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======== 设置 ======== -->
+  <section id="section-settings">
+    <div class="card">
+      <h2>个性化设置</h2>
+      <label for="daily-study-time">每天可用学习时间（小时）</label>
+      <input id="daily-study-time" type="number" min="0.5" max="12" step="0.5" value="3">
+      <label for="note-skin-select">便签皮肤</label>
+      <select id="note-skin-select">
+        <option value="default">默认黄色</option>
+        <option value="blue">蓝色</option>
+        <option value="pink">粉色</option>
+        <option value="green">绿色</option>
+        <option value="yellow">黄色</option>
+        <option value="purple">紫色</option>
+        <option value="gray">灰色</option>
+        <option value="orange">橙色</option>
+        <option value="teal">青色</option>
+      </select>
+    </div>
+  </section>
+</main>
+
+<!-- 右下角便签 -->
+<button id="note-toggle" aria-label="打开便签">📝</button>
+<div id="floating-note">
+  <header>
+    <span>今日便签</span>
+    <button id="close-note" aria-label="关闭">×</button>
+  </header>
+  <ul id="note-task-list"></ul>
+</div>
+
+<script>
+/* ======================= 状态 ======================= */
+const state = {
+  projects: [],
+  exams: [],
+  todayTasks: [],
+  reviewItems: [],
+  wrongItems: [],          // 错题集
+  memoryReviewQueue: {},
+  currentReviewIndex: -1,
+  reviewFilter: '全部'
+};
+
+/* ======================= 工具函数 ======================= */
+const todayStr = () => new Date().toISOString().slice(0, 10);
+const getDaysBetween = (d1, d2) => Math.floor((new Date(d2) - new Date(d1)) / 864e5);
+const formatDate = (s) => s ? `${new Date(s).getMonth() + 1}月${new Date(s).getDate()}日` : '';
+
+/* ======================= 导航切换 ======================= */
+document.querySelectorAll('nav a').forEach(a => {
+  a.onclick = e => {
+    e.preventDefault();
+    document.querySelectorAll('nav a').forEach(x => x.classList.remove('active'));
+    a.classList.add('active');
+    document.querySelectorAll('main section').forEach(s => s.classList.remove('active'));
+    document.getElementById('section-' + a.dataset.section).classList.add('active');
+  };
+});
+
+/* ======================= 项目相关 ======================= */
+document.getElementById('btn-add-project').onclick = () => {
+  const title = document.getElementById('project-title').value.trim();
+  const amount = Number(document.getElementById('project-amount').value);
+  const weight = Number(document.getElementById('project-weight').value);
+  const deadline = document.getElementById('project-deadline').value;
+  const priority = document.getElementById('project-priority').value;
+  if (!title || !amount || !deadline) { alert('请完整填写：标题、任务量、截止日期'); return; }
+  state.projects.push({ id: Date.now() + Math.random(), title, amount, weight, deadline, priority, doneAmount: 0 });
+  ['project-title', 'project-amount', 'project-deadline'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('project-weight').value = '1';
+  document.getElementById('project-priority').value = 'medium';
+  refreshProjectList(); generateTodayTasks(); renderCalendar();
+};
+
+function refreshProjectList() {
+  const ul = document.getElementById('project-list'); ul.innerHTML = '';
+  if (state.projects.length === 0) { ul.innerHTML = '<li>当前无项目</li>'; return; }
+  state.projects.forEach(p => {
+    const daysLeft = getDaysBetween(todayStr(), p.deadline);
+    const progress = Math.min(100, Math.round(100 * p.doneAmount / p.amount));
+    const li = document.createElement('li'); li.innerHTML = `
+      <div>
+        <span class="task-title">${p.title}</span>
+        <span class="priority-tag ${p.priority}">${p.priority === 'high' ? '高' : p.priority === 'medium' ? '中' : '低'}</span>
+        <small> | 任务量:${p.amount} | 权重:${p.weight} | 截止:${formatDate(p.deadline)}(${daysLeft}天) | 进度:${progress}%</small>
+      </div>
+      <button data-id="${p.id}">删除</button>`;
+    ul.appendChild(li); li.querySelector('button').onclick = () => { state.projects = state.projects.filter(x => x.id !== p.id); refreshProjectList(); generateTodayTasks(); renderCalendar(); };
+  });
+}
+
+/* ======================= 考试相关 ======================= */
+document.getElementById('btn-add-exam').onclick = () => {
+  const title = document.getElementById('exam-title').value.trim();
+  const date = document.getElementById('exam-date').value;
+  if (!title || !date) { alert('请填写考试名称和日期'); return; }
+  state.exams.push({ id: Date.now() + Math.random(), title, date }); document.getElementById('exam-title').value = ''; document.getElementById('exam-date').value = ''; refreshExamList(); renderExamCountdown();
+};
+
+function refreshExamList() {
+  const ul = document.getElementById('exam-list'); ul.innerHTML = '';
+  if (state.exams.length === 0) { ul.innerHTML = '<li>无考试或重要节点</li>'; return; }
+  state.exams.forEach(e => {
+    const daysLeft = getDaysBetween(todayStr(), e.date);
+    const li = document.createElement('li'); li.textContent = `${e.title} (${formatDate(e.date)}) 距离${daysLeft >= 0 ? daysLeft : '已过'}天`; ul.appendChild(li);
+  });
+}
+
+function renderExamCountdown() {
+  const ul = document.getElementById('exam-countdown-list'); ul.innerHTML = '';
+  if (state.exams.length === 0) { ul.innerHTML = '<li>暂无考试节点</li>'; return; }
+  const sorted = [...state.exams].sort((a, b) => new Date(a.date) - new Date(b.date)).slice(0, 3);
+  sorted.forEach(e => {
+    const daysLeft = getDaysBetween(todayStr(), e.date);
+    const li = document.createElement('li'); li.innerHTML = `<b>${e.title}</b> &nbsp; ${formatDate(e.date)} &nbsp; <span style="color:var(--danger)">还有 ${daysLeft} 天</span>`; ul.appendChild(li);
+  });
+}
+
+/* ======================= 每日任务生成 ======================= */
+const dailyTimeInput = document.getElementById('daily-study-time');
+function getDailyAvailableTime() { const t = parseFloat(dailyTimeInput.value); return isNaN(t) || t <= 0 ? 3 : t; }
+dailyTimeInput.onchange = () => { generateTodayTasks(); renderCalendar(); };
+
+const TASK_UNIT_HOUR = 0.1;
+function generateTodayTasks() {
+  const today = todayStr();
+  const dayAvailableHour = getDailyAvailableTime();
+  const activeProjects = state.projects.filter(p => {
+    const daysLeft = getDaysBetween(today, p.deadline);
+    return daysLeft >= 0 && p.doneAmount < p.amount;
+  });
+  if (activeProjects.length === 0) { state.todayTasks = []; renderTodayTasks(); return; }
+  const totalWeight = activeProjects.reduce((r, p) => r + p.weight, 0);
+  state.todayTasks = [];
+  activeProjects.forEach(proj => {
+    const rem = proj.amount - proj.doneAmount;
+    const daysLeft = getDaysBetween(today, proj.deadline) || 1;
+    const dailyBase = Math.ceil(rem / daysLeft);
+    const dailyTaskAmountByTime = (dayAvailableHour * proj.weight / totalWeight) / TASK_UNIT_HOUR;
+    let assign = Math.min(rem, Math.round(Math.min(dailyTaskAmountByTime, dailyBase)));
+    if (assign <= 0) assign = 1;
+    state.todayTasks.push({ id: `${proj.id}-${today}`, projectId: proj.id, title: proj.title, amount: assign, done: false, weight: proj.weight });
+  });
+  renderTodayTasks();
+}
+
+/* ======================= 今日任务渲染 ======================= */
+function renderTodayTasks() {
+  const ul = document.getElementById('today-task-list');
+  const info = document.getElementById('today-info');
+  ul.innerHTML = '';
+  if (state.todayTasks.length === 0) { info.textContent = '今日无任务，休息一下吧！'; return; }
+  const total = state.todayTasks.reduce((r, t) => r + t.amount, 0);
+  const doneCount = state.todayTasks.filter(t => t.done).length;
+  info.textContent = `今日任务共 ${state.todayTasks.length} 个，总任务量：${total}，已完成：${doneCount}`;
+  state.todayTasks.forEach(task => {
+    const proj = state.projects.find(p => p.id === task.projectId);
+    const prio = proj ? proj.priority : 'medium';
+    const li = document.createElement('li'); li.innerHTML = `
+      <label>
+        <input type="checkbox" data-id="${task.id}" ${task.done ? 'checked' : ''}>
+        <span class="task-title">${task.title}</span> 今日目标量: <strong>${task.amount}</strong>
+        <span class="priority-tag ${prio}">${prio === 'high' ? '高' : prio === 'medium' ? '中' : '低'}</span>
+      </label>`; ul.appendChild(li);
+  });
+  attachTodayCheckboxHandlers();
+  // 全部完成 → 纸屑庆祝
+  if (state.todayTasks.length > 0 && state.todayTasks.every(t => t.done)) confetti({ particleCount: 300, spread: 180, origin: { y: 0.6 } });
+}
+
+function attachTodayCheckboxHandlers() {
+  document.querySelectorAll('#today-task-list input[type=checkbox]').forEach(cb => {
+    cb.onchange = e => {
+      const id = e.target.dataset.id;
+      const task = state.todayTasks.find(t => t.id === id);
+      const proj = state.projects.find(p => p.id === task.projectId);
+      if (!task || !proj) return;
+      if (e.target.checked) {
+        if (!task.done) { task.done = true; proj.doneAmount = Math.min(proj.amount, proj.doneAmount + task.amount); }
+      } else {
+        if (task.done) { task.done = false; proj.doneAmount = Math.max(0, proj.doneAmount - task.amount); }
+      }
+      refreshProjectList(); renderTodayTasks(); renderCalendar(); renderNoteTasks();
+      if (state.todayTasks.every(t => t.done)) confetti({ particleCount: 300, spread: 180, origin: { y: 0.6 } });
+    };
+  });
+}
+
+/* ======================= 日历渲染 ======================= */
+function renderCalendar() {
+  const box = document.getElementById('calendar-box');
+  if (!box) return;
+  const history = JSON.parse(localStorage.getItem('history') || '{}');
+  const today = todayStr();
+  const date = new Date();
+  const year = date.getFullYear(), month = date.getMonth();
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  let html = '<div id="calendar-grid">';
+  ['日', '一', '二', '三', '四', '五', '六'].forEach(d => html += `<div><b>${d}</b></div>`);
+  for (let i = 0; i < firstDay; i++) html += '<div></div>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const cls = history[dateStr] || 'no-data';
+    html += `<div class="calendar-cell ${cls}">${d}</div>`;
+  }
+  html += '</div>';
+  box.innerHTML = html;
+}
+
+/* ======================= 便签相关 ======================= */
+const noteToggle = document.getElementById('note-toggle');
+const floatingNote = document.getElementById('floating-note');
+noteToggle.onclick = () => { floatingNote.classList.toggle('show'); if (floatingNote.classList.contains('show')) renderNoteTasks(); };
+document.getElementById('close-note').onclick = () => floatingNote.classList.remove('show');
+document.getElementById('note-skin-select').onchange = e => {
+  floatingNote.className = '';
+  if (e.target.value !== 'default') floatingNote.classList.add('skin-' + e.target.value);
+};
+
+function renderNoteTasks() {
+  const ul = document.getElementById('note-task-list');
+  ul.innerHTML = '';
+  if (state.todayTasks.length === 0) { ul.innerHTML = '<li>今日无任务</li>'; return; }
+  state.todayTasks.forEach(task => {
+    const li = document.createElement('li');
+    li.innerHTML = `
+      <label style="flex-grow:1;">
+        <input type="checkbox" data-id="${task.id}" ${task.done ? 'checked' : ''}>
+        <span>${task.title} (${task.amount})</span>
+      </label>`;
+    ul.appendChild(li);
+  });
+  ul.querySelectorAll('input[type=checkbox]').forEach(cb => {
+    cb.onchange = e => {
+      const id = e.target.dataset.id;
+      const task = state.todayTasks.find(t => t.id === id);
+      const proj = state.projects.find(p => p.id === task.projectId);
+      if (!task || !proj) return;
+      if (e.target.checked) {
+        if (!task.done) { task.done = true; proj.doneAmount = Math.min(proj.amount, proj.doneAmount + task.amount); }
+      } else {
+        if (task.done) { task.done = false; proj.doneAmount = Math.max(0, proj.doneAmount - task.amount); }
+      }
+      refreshProjectList(); renderTodayTasks(); renderCalendar(); renderNoteTasks();
+      if (state.todayTasks.every(t => t.done)) confetti({ particleCount: 300, spread: 180, origin: { y: 0.6 } });
+    };
+  });
+}
+
+/* ======================= 复习助手 ======================= */
+document.getElementById('txt-file').onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const text = await file.text();
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  const parsed = [];
+  lines.forEach(l => {
+    const [question, answer, type, opts] = l.split('|').map(s => s.trim());
+    if (!question || !answer || !type) return;
+    const options = type === '选择' && opts ? opts.split(',').map(s => s.trim()) : null;
+    parsed.push({ question, answer, type, options });
+  });
+  if (parsed.length === 0) { alert('未解析到有效题目'); return; }
+  state.reviewItems = state.reviewItems.concat(parsed);
+  alert(`成功导入 ${parsed.length} 题`);
+  e.target.value = '';
+  startReviewTest();
+};
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.onclick = () => {
+    state.reviewFilter = btn.dataset.type;
+    startReviewTest();
+  };
+});
+
+document.getElementById('wrong-list-btn').onclick = () => {
+  state.reviewFilter = '错题';
+  startReviewTest();
+};
+
+document.getElementById('btn-export-review').onclick = () => {
+  if (state.reviewItems.length === 0) { alert('题库为空'); return; }
+  const blob = new Blob([JSON.stringify(state.reviewItems, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'review_items.json'; a.click();
+};
+
+function startReviewTest() {
+  const filter = state.reviewFilter;
+  let pool = [];
+  if (filter === '错题') pool = state.wrongItems;
+  else if (filter === '全部') pool = state.reviewItems;
+  else pool = state.reviewItems.filter(q => q.type === filter);
+  if (pool.length === 0) {
+    document.getElementById('review-question').textContent = '当前题库无题';
+    document.getElementById('review-options').innerHTML = '';
+    document.getElementById('review-answer-fill').style.display = 'none';
+    document.getElementById('review-submit').style.display = 'none';
+    document.getElementById('review-next').style.display = 'none';
+    document.getElementById('review-result').textContent = '';
+    return;
+  }
+  state.currentReviewIndex = Math.floor(Math.random() * pool.length);
+  renderQuestion(pool[state.currentReviewIndex]);
+}
+
+const questionDiv = document.getElementById('review-question');
+const optionsDiv = document.getElementById('review-options');
+const answerInput = document.getElementById('review-answer-fill');
+const btnSubmit = document.getElementById('review-submit');
+const btnNext = document.getElementById('review-next');
+const reviewResult = document.getElementById('review-result');
+
+function renderQuestion(item) {
+  questionDiv.innerHTML = '<strong>题目:</strong> ' + item.question;
+  btnNext.style.display = 'none';
+  reviewResult.textContent = '';
+  optionsDiv.innerHTML = '';
+  answerInput.style.display = 'none';
+  answerInput.value = '';
+  btnSubmit.style.display = 'inline-block';
+  switch (item.type) {
+    case '选择':
+      if (Array.isArray(item.options)) {
+        let h = '';
+        item.options.forEach(o => h += `<label><input type="radio" name="review-choice" value="${o}"> ${o}</label>`);
+        optionsDiv.innerHTML = h;
+      }
+      break;
+    case '填空':
+      answerInput.style.display = 'inline-block';
+      break;
+    case '判断':
+      optionsDiv.innerHTML = `<label><input type="radio" name="review-choice" value="对"> 对</label><label><input type="radio" name="review-choice" value="错"> 错</label>`;
+      break;
+    default:
+      answerInput.style.display = 'inline-block';
+      break;
+  }
+}
+
+btnSubmit.onclick = () => {
+  const filter = state.reviewFilter;
+  const pool = filter === '错题' ? state.wrongItems : filter === '全部' ? state.reviewItems : state.reviewItems.filter(q => q.type === filter);
+  const item = pool[state.currentReviewIndex];
+  if (!item) return;
+  let userAns = '';
+  switch (item.type) {
+    case '选择':
+    case '判断': {
+      const c = document.querySelector('input[name="review-choice"]:checked');
+      if (!c) { alert('请先选择答案'); return; }
+      userAns = c.value.trim();
+      break;
+    }
+    case '填空':
+    default:
+      userAns = answerInput.value.trim();
+      if (userAns.length === 0) { alert('请输入答案'); return; }
+      break;
+  }
+  if (userAns === item.answer) {
+    reviewResult.style.color = 'var(--success)';
+    reviewResult.textContent = '回答正确 ✅';
+    // 从错题集移除
+    state.wrongItems = state.wrongItems.filter(q => q !== item);
+  } else {
+    reviewResult.style.color = 'var(--danger)';
+    reviewResult.textContent = `回答错误 ❌，正确答案：${item.answer}`;
+    // 加入错题集
+    if (!state.wrongItems.includes(item)) state.wrongItems.push(item);
+  }
+  btnNext.style.display = 'inline-block';
+  btnSubmit.style.display = 'none';
+};
+
+btnNext.onclick = () => startReviewTest();
+
+/* ======================= 初始化 ======================= */
+refreshProjectList(); refreshExamList(); generateTodayTasks(); renderExamCountdown(); renderCalendar(); startReviewTest();
+</script>
+</body>
+</html>
